@@ -1,20 +1,19 @@
-import { notFound } from "next/navigation";
+"use client";
+import { notFound, useParams } from "next/navigation";
 import Crud from "@/components/Crud";
-import { supabaseServer } from "@/lib/supabase";
+import { useTabela } from "@/lib/banco";
 import { MODULOS, brl } from "@/lib/modulos";
 
-export default async function Pagina({ params }: { params: Promise<{ modulo: string }> }) {
-  const { modulo } = await params;
+export default function Pagina() {
+  const { modulo } = useParams<{ modulo: string }>();
   const m = MODULOS[modulo];
+  const linhas = useTabela(m?.tabela ?? "");
   if (!m) notFound();
-  const db = await supabaseServer();
-  const { data, error } = await db.from(m.tabela).select("*").order("criado_em");
-  if (error) throw new Error(error.message);
-  const orcamento = data.filter((l) => l.no_orcamento === "Sim").reduce((t, l) => t + Number(l.valor_total ?? 0), 0);
+  const orcamento = linhas.filter((l) => l.no_orcamento === "Sim").reduce((t, l) => t + Number(l.valor_total ?? 0), 0);
   return (
     <>
-      {modulo === "patrimonio" && <div className="card"><small>Total do orçamento</small><strong>{brl(orcamento)}</strong></div>}
-      <Crud key={modulo} modulo={m} linhas={data} />
+      {modulo === "patrimonio" && <div className="card kpi"><small>Total do orçamento</small><strong>{brl(orcamento)}</strong></div>}
+      <Crud key={modulo} modulo={m} linhas={linhas} />
     </>
   );
 }

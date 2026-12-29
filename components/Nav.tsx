@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import Sair from "./Sair";
 
 const GRUPOS = [
   ["Empresa", [["/empresa/contato", "✉", "Contato"], ["/empresa/adm", "◉", "ADM"], ["/empresa/logistica", "➤", "Logística"], ["/empresa/patrimonio", "◆", "Patrimônio"], ["/empresa/contratos", "▤", "Contratos"]]],
@@ -20,7 +19,6 @@ export default function Nav() {
           <Link key={href} href={href} className={rota.startsWith(href) ? "atual" : ""}>{icone} {nome}</Link>
         )),
       ])}
-      <Sair />
     </nav>
   );
 }

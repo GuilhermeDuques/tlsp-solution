@@ -1,17 +1,13 @@
-import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase";
+"use client";
+import { gravar, useTabela } from "@/lib/banco";
 
-async function salvar(f: FormData) {
-  "use server";
-  const db = await supabaseServer();
-  const { error } = await db.from("contato").update({ email: f.get("email"), telefone: f.get("telefone") }).eq("id", 1);
-  if (error) throw new Error(error.message);
-  revalidatePath("/empresa/contato");
-}
-
-export default async function Contato() {
-  const db = await supabaseServer();
-  const { data } = await db.from("contato").select("*").single();
+export default function Contato() {
+  const data = useTabela("contato")[0];
+  function salvar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    gravar("contato", [{ email: f.get("email"), telefone: f.get("telefone") }]);
+  }
   return (
     <>
       <h1>Contato</h1>
@@ -21,7 +17,7 @@ export default async function Contato() {
       </div>
       <details>
         <summary>Editar contato</summary>
-        <form className="card form" action={salvar}>
+        <form className="card form" onSubmit={salvar} key={data ? "salvo" : "novo"}>
           <label>E-mail<input name="email" type="email" defaultValue={data?.email ?? ""} /></label>
           <label>Telefone<input name="telefone" defaultValue={data?.telefone ?? ""} /></label>
           <button>Salvar</button>

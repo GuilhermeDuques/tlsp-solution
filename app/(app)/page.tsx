@@ -1,14 +1,13 @@
-import { supabaseServer } from "@/lib/supabase";
+"use client";
 import { Contador } from "@/components/Efeitos";
+import { useTabela, type Linha } from "@/lib/banco";
 import { brl } from "@/lib/modulos";
 
-export default async function Inicio() {
-  const db = await supabaseServer();
-  const [{ data: itens }, { data: ops }] = await Promise.all([
-    db.from("patrimonio").select("valor_total, situacao").eq("no_orcamento", "Sim"),
-    db.from("operacional").select("contratacao, resultado").eq("ano", 2027),
-  ]);
-  const soma = (l: any[] | null, k: string) => (l ?? []).reduce((t, x) => t + Number(x[k] ?? 0), 0);
+const soma = (l: Linha[], k: string) => l.reduce((t, x) => t + Number(x[k] ?? 0), 0);
+
+export default function Inicio() {
+  const itens = useTabela("patrimonio").filter((i) => i.no_orcamento === "Sim");
+  const ops = useTabela("operacional").filter((o) => o.ano === 2027);
   const total = soma(itens, "valor_total");
   return (
     <>
@@ -26,7 +25,7 @@ export default async function Inicio() {
       <div className="card">
         <h2>Orçamento de patrimônio</h2>
         {["A adquirir", "Já temos"].map((s) => {
-          const v = soma((itens ?? []).filter((i) => i.situacao === s), "valor_total");
+          const v = soma(itens.filter((i) => i.situacao === s), "valor_total");
           return (
             <div key={s}>
               <small>{s}: {brl(v)}</small>

@@ -1,19 +1,16 @@
-# TLPS — sistema de gestão
+# TLPS — sistema de gestão (versão de demonstração)
 
-## Subir o projeto
-1. Crie um projeto no Supabase.
-2. SQL Editor: rode `supabase/schema.sql` inteiro.
-3. Authentication > Sign In / Providers: desligue o cadastro de novos usuários.
-4. Authentication > Users: crie os 2 usuários.
-5. SQL Editor: troque os e-mails em `supabase/usuarios.sql` e rode.
-6. Copie `.env.example` para `.env.local` e preencha.
-7. `npm install` e `npm run dev` (http://localhost:3000).
+Sem banco e sem login: os dados ficam salvos só no navegador de quem usa.
 
-## Railway
-Suba o repositório, cadastre as 2 variáveis do `.env.example` antes do build e aponte o domínio.
+```
+npm install
+npm run dev
+```
+
+A versão com Supabase está no histórico do git.
 
 ## Pendências
-- Financeiro (adiado).
-- Confirmar a última coluna de "Recurso execução" (cortada na foto).
+- Banco de dados e login.
+- Financeiro.
+- Confirmar a última coluna de "Recurso execução".
 - Confirmar a fórmula do resultado: hoje é contratação - execução - logística.
-

@@ -1,24 +1,19 @@
-import { notFound } from "next/navigation";
+"use client";
+import { notFound, useParams } from "next/navigation";
 import Municipios from "@/components/Municipios";
+import { useTabela } from "@/lib/banco";
 import { municipios } from "@/lib/ibge";
-import { supabaseServer } from "@/lib/supabase";
 import { UFS } from "@/lib/modulos";
 
-export default async function Estado({ params }: { params: Promise<{ uf: string }> }) {
-  const { uf } = await params;
+export default function Estado() {
+  const { uf } = useParams<{ uf: string }>();
+  const ativos = [...useTabela("recursos"), ...useTabela("operacional")].map((x) => x.ibge_id);
   const estado = UFS[uf];
   if (!estado) notFound();
-  const db = await supabaseServer();
-  const lista = municipios(uf);
-  const [a, b] = await Promise.all([
-    db.from("recursos").select("ibge_id"),
-    db.from("operacional").select("ibge_id"),
-  ]);
-  const ativos = [...(a.data ?? []), ...(b.data ?? [])].map((x) => x.ibge_id);
   return (
     <>
       <h1>{estado.nome}</h1>
-      <Municipios uf={uf} lista={lista} ativos={ativos} />
+      <Municipios uf={uf} lista={municipios(uf)} ativos={ativos} />
     </>
   );
 }

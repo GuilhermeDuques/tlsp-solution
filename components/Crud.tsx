@@ -1,14 +1,10 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase-browser";
+import { gravar, ler, type Linha } from "@/lib/banco";
 import { exportarCsv } from "@/lib/exportar";
 import { brl, type Campo, type Modulo } from "@/lib/modulos";
 
-type Linha = Record<string, any>;
-
 export default function Crud({ modulo, linhas, fixos = {}, exportar }: { modulo: Modulo; linhas: Linha[]; fixos?: Linha; exportar?: string }) {
-  const router = useRouter();
   const [editando, setEditando] = useState<Linha | null>(null);
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState("");
@@ -26,57 +22,43 @@ export default function Crud({ modulo, linhas, fixos = {}, exportar }: { modulo:
     e.preventDefault();
     setSalvando(true); setErro("");
     const form = new FormData(e.currentTarget);
-    const db = supabaseBrowser();
     const dados: Linha = { ...fixos };
-    let enviado = "";
     for (const c of modulo.campos.filter((c) => !c.calculado)) {
       if (c.tipo === "arquivo") {
         const file = form.get(c.nome) as File;
         if (!file?.size) continue;
-        const ext = file.name.includes(".") ? "." + file.name.split(".").pop() : "";
-        enviado = `${modulo.tabela}/${crypto.randomUUID()}${ext}`;
-        const { error } = await db.storage.from("arquivos").upload(enviado, file);
-        if (error) { setErro(error.message); setSalvando(false); return; }
-        dados[c.nome] = enviado;
+        if (file.size > 1_500_000) { setErro("Na demonstração o arquivo pode ter até 1,5 MB."); setSalvando(false); return; }
+        const url = await new Promise<string>((ok) => {
+          const leitor = new FileReader();
+          leitor.onload = () => ok(String(leitor.result));
+          leitor.readAsDataURL(file);
+        });
+        dados[c.nome] = { arquivo: file.name, url };
       } else {
         const v = String(form.get(c.nome) ?? "").trim();
         dados[c.nome] = v === "" ? null : c.tipo === "dinheiro" || c.tipo === "numero" ? Number(v) : v;
       }
     }
-    const { error } = editando!.id
-      ? await db.from(modulo.tabela).update(dados).eq("id", editando!.id)
-      : await db.from(modulo.tabela).insert(dados);
+    if (modulo.tabela === "operacional")
+      dados.resultado = (dados.contratacao ?? 0) - (dados.valor_execucao ?? 0) - (dados.logistica ?? 0);
+    const todas = ler(modulo.tabela);
+    const falha = gravar(modulo.tabela, editando!.id
+      ? todas.map((l) => (l.id === editando!.id ? { ...l, ...dados } : l))
+      : [...todas, { id: crypto.randomUUID(), ...dados }]);
     setSalvando(false);
-    if (error) {
-      if (enviado) await db.storage.from("arquivos").remove([enviado]);
-      return setErro(error.message);
-    }
-    const arquivo = modulo.campos.find((c) => c.tipo === "arquivo");
-    if (enviado && arquivo && editando![arquivo.nome]) await db.storage.from("arquivos").remove([editando![arquivo.nome]]);
+    if (falha) return setErro(falha);
     setEditando(null);
-    router.refresh();
   }
 
-  async function excluir(l: Linha) {
+  function excluir(l: Linha) {
     if (!confirm("Excluir este registro? Não dá pra desfazer.")) return;
-    const db = supabaseBrowser();
-    const { error } = await db.from(modulo.tabela).delete().eq("id", l.id);
-    if (error) return alert(error.message);
-    const paths = modulo.campos.filter((c) => c.tipo === "arquivo" && l[c.nome]).map((c) => l[c.nome]);
-    if (paths.length) await db.storage.from("arquivos").remove(paths);
-    router.refresh();
-  }
-
-  async function abrir(path: string) {
-    const { data, error } = await supabaseBrowser().storage.from("arquivos").createSignedUrl(path, 60);
-    if (error) return alert(error.message);
-    window.location.assign(data.signedUrl);
+    gravar(modulo.tabela, ler(modulo.tabela).filter((x) => x.id !== l.id));
   }
 
   const celula = (c: Campo, l: Linha) => {
     const v = l[c.nome];
     if (v == null || v === "") return "—";
-    if (c.tipo === "arquivo") return <button className="link" onClick={() => abrir(v)}>Abrir</button>;
+    if (c.tipo === "arquivo") return <a href={v.url} download={v.arquivo}>Baixar</a>;
     if (c.nome === "situacao") return <span className={v === "Já temos" ? "selo" : "selo alerta"}>{v}</span>;
     if (c.tipo === "dinheiro") return <span className={c.calculado && v < 0 ? "negativo" : ""}>{brl(v)}</span>;
     return v;
